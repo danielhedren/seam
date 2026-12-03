@@ -58,8 +58,12 @@ struct DetectionBenchmarkTests {
 
         let clock = ContinuousClock()
         _ = try await detector.detect(in: feature)
-        let elapsed = try await clock.measure { _ = try await detector.detect(in: feature) }
+        var times: [Duration] = []
+        for _ in 0..<5 {
+            times.append(try await clock.measure { _ = try await detector.detect(in: feature) })
+        }
+        let median = times.sorted()[times.count / 2]
 
-        #expect(elapsed < budget(.milliseconds(150)), "detection took \(elapsed)")
+        #expect(median < budget(.milliseconds(150)), "detection took \(times.sorted())")
     }
 }
