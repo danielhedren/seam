@@ -77,7 +77,9 @@ struct RepoWindow: View {
             session.openPullRequestReview(number)
             return
         }
-        await session.handle(worktree: request.worktree, base: request.base, thread: request.thread)
+        await session.handle(
+            worktree: request.worktree, base: request.base, thread: request.thread,
+            file: request.file, line: request.line)
     }
 
     /// The split view also changes visibility itself, when the user drags a column closed.

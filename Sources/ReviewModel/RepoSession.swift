@@ -98,6 +98,12 @@ package final class RepoSession {
     @ObservationIgnored var restoringThreads: Task<Void, Never>?
     /// The thread Jump to Commit is showing, per worktree, until the diff it picked arrives.
     @ObservationIgnored var threadJumps: [String: String] = [:]
+    /// Where `seam <file>` asked the diff to go, per worktree, until the diff shows the file.
+    @ObservationIgnored var fileJumps: [String: DiffPosition] = [:]
+    /// What the diff view was last given, to tell whether a change will reach it.
+    @ObservationIgnored var lastShown: DiffShown?
+    /// Why `seam <file>` couldn't show the file, for the worktree it asked about.
+    package internal(set) var openNotice: (worktree: String, text: String)?
     private var deferredActivity: [String: Task<Void, Never>] = [:]
     private var staleActivity: Set<String> = []
     private let logger = Logger(subsystem: "com.danielhedren.seam", category: "Features")
@@ -726,7 +732,10 @@ package final class RepoSession {
     /// An open request (`seam`, a drop, Open Recent). A worktree created since the list was read
     /// isn't in it yet, so the list is read again first; the base applies only if that worktree
     /// really got selected.
-    package func handle(worktree: String, base: String?, thread: String? = nil) async {
+    package func handle(
+        worktree: String, base: String?, thread: String? = nil, file: String? = nil,
+        line: Int? = nil
+    ) async {
         if !reviews.contains(where: { $0.id == worktree }) { await relistWorktrees() }
         // Asked for by name, a worktree already showing counts as opened too.
         if selectedID == worktree { noteOpened(.worktree(worktree)) }
@@ -736,6 +745,10 @@ package final class RepoSession {
         if let thread {
             await selected?.loaded()
             openThread(thread)
+        }
+        if let file, file.hasPrefix(worktree + "/") {
+            await selected?.loaded()
+            await reveal(file: String(file.dropFirst(worktree.count + 1)), line: line)
         }
     }
 

@@ -111,6 +111,15 @@ struct DiffPane: View {
                     }
                 }
             }
+            if let notice = session.openNotice, notice.worktree == review.id {
+                Banner(systemImage: "info.circle.fill", tint: .secondary) {
+                    Text(notice.text).lineLimit(2).textSelection(.enabled).help(notice.text)
+                } actions: {
+                    Button(String(localized: "Dismiss", bundle: .module)) {
+                        session.dismissOpenNotice()
+                    }
+                }
+            }
             if let stale = review.staleParent {
                 StaleParentBanner(stale: stale, session: session)
             } else if let base = review.pullRequestBase, let pullRequest = review.pullRequest {

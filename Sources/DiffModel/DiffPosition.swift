@@ -7,6 +7,8 @@ public enum DiffPosition: Equatable, Sendable {
     case top
     case anchor(ScrollAnchor)
     case file(String)
+    /// A line a little below the top, or its file's header when the line isn't drawn.
+    case line(String, Int, isOld: Bool)
     /// A thread's card, with the lines it's on above it.
     case thread(String)
 }

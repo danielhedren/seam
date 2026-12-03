@@ -13,4 +13,11 @@ import Testing
         #expect(SeamURL(try #require(URL(string: "seam://other?path=/r"))) == nil)
         #expect(SeamURL(try #require(URL(string: "seam://open"))) == nil)
     }
+
+    @Test func urlsRoundTripAFileAndLine() throws {
+        let request = SeamURL(path: "/r/src", file: "/r/src/a&b ü.swift", line: 42)
+        #expect(SeamURL(try #require(request.url)) == request)
+        let zero = try #require(URL(string: "seam://open?path=/r&file=/r/a.txt&line=0"))
+        #expect(SeamURL(zero) == SeamURL(path: "/r", file: "/r/a.txt"))
+    }
 }

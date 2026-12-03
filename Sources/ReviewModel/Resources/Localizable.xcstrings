@@ -39,6 +39,9 @@
     "%@ asks you to review" : {
 
     },
+    "%@ has no changes in this review." : {
+
+    },
     "%@ in %@" : {
       "localizations" : {
         "en" : {

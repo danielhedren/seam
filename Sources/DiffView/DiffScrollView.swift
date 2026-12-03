@@ -152,6 +152,8 @@ public final class DiffScrollView: NSScrollView {
         case .top: scroll(toY: 0)
         case .anchor(let anchor): restore(anchor)
         case .file(let path): scroll(toFile: path)
+        case .line(let path, let line, let isOld):
+            scroll(toLine: line, inFile: path, oldSide: isOld)
         case .thread(let id): scroll(toThread: id)
         }
         if position != .keep || markRow == nil { markReading() } else { setMark(mark) }
@@ -285,7 +287,10 @@ public final class DiffScrollView: NSScrollView {
     /// Puts a line a little below the top, so the lines above it give context.
     public func scroll(toLine line: Int, inFile path: String, oldSide: Bool) {
         let anchor = ScrollAnchor(path: path, line: line, isOldSide: oldSide, offset: 0)
-        guard let y = layout.y(for: anchor, paths: canvas.paths) else { return }
+        guard let y = layout.y(for: anchor, paths: canvas.paths) else {
+            scroll(toFile: path)
+            return
+        }
         scroll(toY: max(y - layout.metrics.lineHeight * 4 - headerHeight, 0))
         jumpedTop = visibleTop
         setMark(anchor)

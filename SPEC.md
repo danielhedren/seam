@@ -1397,6 +1397,7 @@ The app bundle includes a `seam` command, installed via a menu item that symlink
 ```
 seam                    # open the repo containing $PWD, select the worktree you're in
 seam <path>             # same, for <path>
+seam <file>[:<line>]    # same for the file's worktree, then scroll the diff to the file
 seam --base <ref>       # set the base override for this worktree, then open
                         # (on Linux, where there's no app, these say so and exit 1)
 
@@ -1448,7 +1449,18 @@ thread's worktree.
 
 Opening talks to the running app through a URL scheme (`seam://open?path=…&base=…`), launching
 the app if needed; a notification's click adds `&thread=…` to open a thread, or `&pr=…` to open
-a pull request's review (§7.10). The command is a Swift executable (swift-argument-parser) in the app's
+a pull request's review (§7.10).
+
+`seam <file>[:<line>]` is how an agent shows the reader a file: it adds `&file=<absolute
+path>&line=…`. Once the worktree shows, the diff scrolls to the file, putting the line (on the
+new side, the old for a deleted file) a few lines below the top, or the file's header when the
+line isn't drawn. Whatever hides the file goes first: a commit range or scope that leaves it out
+(as the range bar's Show All), a filter that doesn't match it, Search, Only Changes Since
+Viewed, and its collapse. A file the review doesn't change, under its old or new path, gets an
+info banner over the diff ("b.txt has no changes in this review.") with Dismiss, and nothing
+moves; the command prints the same line on stderr when git agrees, and exits 0 either way. An
+argument that exists is taken whole, so a name with a colon still works; one that doesn't is
+kept as a file the review may delete. A line on a folder is an argument error. The command is a Swift executable (swift-argument-parser) in the app's
 resources, built from the `seam` target on SeamCore; it resolves the path, percent-encodes it
 and opens the URL with the app it belongs to: it follows its
 own symlinks, and from `X.app/Contents/Resources/seam` runs `open -a X.app <url>`, because a

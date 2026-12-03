@@ -10,7 +10,8 @@ struct Seam: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "seam", abstract: "Review git worktrees in Seam, and answer review threads.",
         discussion: """
-            Run seam in a worktree to open its repository in Seam with that worktree selected.
+            Run seam in a worktree to open its repository in Seam with that worktree selected. \
+            `seam <file>[:<line>]` shows the reader that file in the diff.
 
             The thread commands read and write the review comments left in Seam. They act on \
             the worktree containing the current folder (or -C <path>), work without the app \
@@ -43,9 +44,18 @@ struct Seam: AsyncParsableCommand {
 
 struct Open: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Open the repository containing a folder in Seam and select its worktree.")
+        abstract: "Open a worktree in Seam, or show the reader one of its files.",
+        discussion: """
+            Given a file, Seam selects its worktree and scrolls the diff to the file, at \
+            <line> on its new side when given. If the review doesn't change the file, Seam \
+            and this command say so.
+            """)
 
-    @Argument(help: "A folder in the worktree; the current folder by default.")
+    @Argument(
+        help: ArgumentHelp(
+            "A folder in the worktree, or a file in it with an optional line; the current "
+                + "folder by default.",
+            valueName: "path[:line]"))
     var path: String?
 
     @Option(
@@ -54,14 +64,20 @@ struct Open: AsyncParsableCommand {
             valueName: "ref"))
     var base: String?
 
-    func run() throws {
-        let folder = URL(fileURLWithPath: path ?? FileManager.default.currentDirectoryPath)
-        guard let real = realpath(folder.path, nil) else {
-            throw Failure("no such folder: \(folder.path)")
+    func run() async throws {
+        let here = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let target: OpenTarget
+        do {
+            target = try OpenTarget(path ?? here.path, in: here)
+        } catch .lineInFolder(let argument) {
+            throw ValidationError("\(argument) names a folder; a line needs a file")
         }
-        defer { free(real) }
-        guard let url = SeamURL(path: String(cString: real), base: base).url else {
-            throw Failure("can't build a seam:// URL for \(folder.path)")
+        guard
+            let url = SeamURL(
+                path: target.folder, base: base, file: target.file, line: target.line
+            ).url
+        else {
+            throw Failure("can't build a seam:// URL for \(target.folder)")
         }
         #if os(macOS)
             let process = Process()
@@ -72,9 +88,29 @@ struct Open: AsyncParsableCommand {
             try process.run()
             process.waitUntilExit()
             if process.terminationStatus != 0 { throw ExitCode(process.terminationStatus) }
+            if let file = target.file { await noteUnchanged(file, from: target.folder) }
         #else
             throw Failure("Seam has no app on this platform; open \(url.absoluteString) on a Mac")
         #endif
+    }
+
+    /// What the window says too, for the agent that asked. Best effort: the app decides.
+    private func noteUnchanged(_ file: String, from folder: String) async {
+        let git = CLIGitClient()
+        guard
+            let (repository, worktree) = try? await RepositoryService(git: git).open(
+                URL(fileURLWithPath: folder, isDirectory: true)),
+            file.hasPrefix(worktree.path + "/"),
+            let base = try? await shownBase(of: worktree, in: repository)
+        else { return }
+        let relative = String(file.dropFirst(worktree.path.count + 1))
+        let changed = try? await git.string(
+            ["diff", "--no-ext-diff", "--name-only", "--no-renames", base, "--", relative],
+            in: worktree)
+        let untracked = try? await git.string(
+            ["ls-files", "--others", "--exclude-standard", "--", relative], in: worktree)
+        guard (changed ?? "") + (untracked ?? "") == "" else { return }
+        FileHandle.standardError.write(Data("\(relative) has no changes in this review.\n".utf8))
     }
 
     /// The app this command was copied into: a build-directory copy and an installed one can
@@ -394,30 +430,30 @@ struct Comment: AsyncParsableCommand {
             return try await CLIGitClient().string(["show", "\(base):\(path)"], in: worktree)
         }
     }
+}
 
-    /// The base the app shows for this worktree: detected with its settings, or the parent the
-    /// reader picked for the branch.
-    private func shownBase(of worktree: URL, in repository: Repository) async throws -> String {
-        let git = CLIGitClient()
-        let settings =
-            UserDefaults(suiteName: AppChoices.defaultsDomain).map(AppChoices.detectionSettings)
-            ?? DetectionSettings()
-        let detection = try await BaseDetector(git: git, settings: settings).detect(in: worktree)
-        let branch = try? await git.string(["symbolic-ref", "--quiet", "HEAD"], in: worktree)
-        let override = branch.flatMap {
-            AppChoices.baseOverride(
-                branch: $0.trimmingCharacters(in: .whitespacesAndNewlines), of: repository)
-        }
-        guard
-            let base = try await ReviewBase.resolve(
-                detection: detection, override: override, in: worktree, git: git)
-        else {
-            throw Failure(
-                override.map { "the base picked in Seam, \($0), no longer resolves" }
-                    ?? "the base Seam detected for this worktree no longer resolves")
-        }
-        return base.commit
+/// The base the app shows for this worktree: detected with its settings, or the parent the
+/// reader picked for the branch.
+func shownBase(of worktree: URL, in repository: Repository) async throws -> String {
+    let git = CLIGitClient()
+    let settings =
+        UserDefaults(suiteName: AppChoices.defaultsDomain).map(AppChoices.detectionSettings)
+        ?? DetectionSettings()
+    let detection = try await BaseDetector(git: git, settings: settings).detect(in: worktree)
+    let branch = try? await git.string(["symbolic-ref", "--quiet", "HEAD"], in: worktree)
+    let override = branch.flatMap {
+        AppChoices.baseOverride(
+            branch: $0.trimmingCharacters(in: .whitespacesAndNewlines), of: repository)
     }
+    guard
+        let base = try await ReviewBase.resolve(
+            detection: detection, override: override, in: worktree, git: git)
+    else {
+        throw Failure(
+            override.map { "the base picked in Seam, \($0), no longer resolves" }
+                ?? "the base Seam detected for this worktree no longer resolves")
+    }
+    return base.commit
 }
 
 struct Resolve: AsyncParsableCommand {

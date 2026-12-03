@@ -19,6 +19,9 @@ final class OpenRequests {
         var thread: String?
         /// From a notification: a listed pull request to open (SPEC §7.2.2).
         var pullRequest: Int?
+        /// From `seam <file>[:<line>]`: an absolute path for the diff to scroll to.
+        var file: String?
+        var line: Int?
     }
 
     var pending: [String: Request] = [:]
@@ -279,7 +282,7 @@ struct WindowRoot: View {
         else { return false }
         requests.pending[resolved.main.path] = .init(
             worktree: resolved.worktree.path, base: request.base, thread: request.thread,
-            pullRequest: request.pullRequest)
+            pullRequest: request.pullRequest, file: request.file, line: request.line)
         switch OpenRoute.decide(
             repo: resolved.main.path, shown: url?.path, open: requests.openWindows)
         {

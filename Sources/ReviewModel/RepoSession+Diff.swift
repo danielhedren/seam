@@ -48,7 +48,7 @@ extension RepoSession {
     {
         guard var content = review.content else { return nil }
         let shown = diffShown(for: review)
-        let position: DiffPosition =
+        var position: DiffPosition =
             if previous?.id == review.id {
                 previous?.range == shown.range && previous?.narrowing == shown.narrowing
                     ? .keep : threadJumps.removeValue(forKey: review.id).map { .thread($0) } ?? .top
@@ -57,6 +57,8 @@ extension RepoSession {
             } else {
                 .top
             }
+        if let jump = fileJumps.removeValue(forKey: review.id) { position = jump }
+        lastShown = shown
         content.draft = shown.draft
         if let open = shown.openThread {
             let path = review.placedThreads.first { $0.id == open.id }?.path
