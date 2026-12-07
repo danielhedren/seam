@@ -1478,7 +1478,10 @@ the thread commands at another store, for trying them out.
 
 - `make install` builds Release, quits a running installed copy (relaunching it afterwards),
   copies `Seam.app` into `~/Applications` beside the old one and then swaps them, registers it
-  with LaunchServices, and points `~/.local/bin/seam` at its script. The link rule is the menu
+  with LaunchServices and unregisters every other copy with its bundle id (LaunchServices sends
+  notification clicks to the highest build, which would launch a build-directory copy beside the
+  installed one; `make app` unregisters its Debug build for the same reason), and points
+  `~/.local/bin/seam` at its script. The link rule is the menu
   item's: it replaces only a symlink to some `Seam.app`'s script and leaves anything else alone.
   It prints the installed path and version. `make uninstall` removes `~/Applications/Seam.app`
   and the link, if the link points at it.

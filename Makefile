@@ -30,10 +30,13 @@ XCODEBUILD = Scripts/build.sh xcodebuild -project App/Seam.xcodeproj -scheme Sea
 	-destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
 	CURRENT_PROJECT_VERSION=$$(git rev-list --count HEAD)
 RELEASE_APP = .build/xcode/Build/Products/Release/Seam.app
+LSREGISTER = /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 app:
 	@echo "Building Seam.app (the first build compiles the tree-sitter grammars, a few minutes)"
 	$(XCODEBUILD) -configuration Debug build
+	@# Xcode registers the build, which would take notification clicks from the installed app.
+	$(LSREGISTER) -u .build/xcode/Build/Products/Debug/Seam.app
 
 # Release, because the performance budgets (SPEC §8.7) describe the optimised app.
 release:

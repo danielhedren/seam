@@ -21,6 +21,18 @@ quit() {
     while running; do sleep 0.1; done
 }
 
+# LaunchServices sends notification clicks and URLs to the highest build of the bundle id, so a
+# newer build-dir copy would launch beside the installed one.
+unregister_others() {
+    id=$(plist CFBundleIdentifier)
+    "$lsregister" -dump | awk -v id="$id" '
+        /^path:/ { sub(/^path: */, ""); sub(/ \(0x[0-9a-f]+\)$/, ""); path = $0 }
+        /^identifier:/ && $2 == id { print path }' | sort -u |
+        while IFS= read -r other; do
+            [ "$other" = "$dest" ] || "$lsregister" -u "$other" 2>/dev/null || true
+        done
+}
+
 plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$dest/Contents/Info.plist"; }
 
 install() {
@@ -38,6 +50,7 @@ install() {
     mv "$staged" "$dest"
     rm -rf "$old"
     "$lsregister" -f "$dest"
+    unregister_others
     if link_is_seams || { [ ! -e "$link" ] && [ ! -L "$link" ]; }; then
         mkdir -p "$(dirname "$link")"
         ln -sfh "$script" "$link"
